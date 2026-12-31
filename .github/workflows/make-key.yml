@@ -1,0 +1,17 @@
+name: 1 - Make upload key (run once)
+# Keep this repository PRIVATE. Add a secret called KEY_PASSWORD first.
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    env: { KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}", HAVE: "${{ secrets.UPLOAD_KEY != '' }}" }
+    steps:
+      - run: |
+          [ "$HAVE" = "false" ] || { echo "UPLOAD_KEY already exists. Stopping so it is not replaced."; exit 1; }
+          [ ${#KEY_PASSWORD} -ge 8 ] || { echo "Add a KEY_PASSWORD secret of 8 or more characters first."; exit 1; }
+          keytool -genkeypair -keystore upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+            -dname "CN=Blind Beat" -storepass:env KEY_PASSWORD -keypass:env KEY_PASSWORD
+          base64 -w0 upload.jks > upload-key.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: upload-key, path: upload-key.txt, retention-days: 1 }
