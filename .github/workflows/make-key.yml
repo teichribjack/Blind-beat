@@ -5,9 +5,10 @@ permissions: { contents: read }
 jobs:
   key:
     runs-on: ubuntu-latest
-    env: { KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}", HAVE: "${{ secrets.UPLOAD_KEY != '' }}" }
+    env: { KEY_PASSWORD: "${{ secrets.KEY_PASSWORD }}", HAVE: "${{ secrets.UPLOAD_KEY != '' }}", PRIVATE: "${{ github.event.repository.private }}" }
     steps:
       - run: |
+          [ "$PRIVATE" = "true" ] || { echo "This repository is public, so other people could download the key. Make it private first."; exit 1; }
           [ "$HAVE" = "false" ] || { echo "UPLOAD_KEY already exists. Stopping so it is not replaced."; exit 1; }
           [ ${#KEY_PASSWORD} -ge 8 ] || { echo "Add a KEY_PASSWORD secret of 8 or more characters first."; exit 1; }
           keytool -genkeypair -keystore upload.jks -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
