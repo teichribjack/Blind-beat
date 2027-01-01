@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portal shift</title>
+<style>
+@font-face{font-family:Unbounded;src:url(fonts/unbounded.ttf);font-weight:200 900}
+@font-face{font-family:Figtree;src:url(fonts/figtree.ttf);font-weight:300 900}
+:root{--ink:#fff;--night:#170c35;--good:#7ff3ff;--bad:#ff7a93}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:#0c0a26 var(--space) center/cover;color:var(--ink);font:600 17px/1.45 Figtree,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+#app{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(16px + var(--top,0px)) 18px 30px;pointer-events:none}
+header{display:flex;justify-content:flex-end;font-weight:700;min-height:36px}
+#count{margin-right:auto;font:800 34px/1 Unbounded,system-ui,sans-serif}
+#mid{display:grid;place-items:center;align-content:center;text-align:center}
+h1{margin:0;font:800 clamp(36px,11.5vw,60px)/1.05 Unbounded,system-ui,sans-serif}
+#num{font:800 clamp(84px,min(40vw,19vh),210px)/1 Unbounded,system-ui,sans-serif}
+#pts{font:800 clamp(32px,11vw,46px)/1.2 Unbounded,system-ui,sans-serif;margin-bottom:8px}
+#say{font-weight:700;font-size:20px;min-height:1.5em}
+#chart{width:min(100%,460px);height:130px;margin-top:8px;display:block}
+footer{display:grid;gap:12px;justify-items:center;text-align:center}
+p{margin:0;max-width:34ch}
+button{pointer-events:auto;min-height:54px;padding:0 38px;border:0;border-radius:27px;background:#fff;color:var(--night);font:inherit;font-weight:700;font-size:18px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffe45c;outline-offset:3px}
+#mus,#modes button,#tune,#sync button,#lv button{min-height:44px;padding:0 15px;border:2px solid #fff;background:transparent;color:#fff;font-size:16px}
+.side{display:flex;gap:10px;justify-content:center}
+#lv{display:flex;gap:8px;align-items:center;justify-content:center}#lv button{min-width:48px;padding:0}#modes{display:flex;gap:8px;justify-content:center}#modes button[aria-pressed=true]{background:#fff;color:var(--night)}.row button:disabled{opacity:.45;cursor:default}.row svg{width:18px;height:18px;vertical-align:-3px}#lv button[aria-pressed=true]{background:#ffe45c;border-color:#ffe45c;color:var(--night)}
+#sync{position:fixed;inset:0;z-index:5;display:grid;align-content:center;justify-items:center;gap:16px;padding:20px 18px;text-align:center;background:#0c0a26 var(--space) center/cover}
+#sync h2{margin:0;font:800 clamp(28px,8.5vw,40px)/1.1 Unbounded,system-ui,sans-serif}
+#sgate{position:relative;width:min(62vw,34vh,260px);aspect-ratio:1;margin:8px 0}
+#sync b{font-size:20px}#sync #sdone{min-height:54px;padding:0 38px;background:#fff;color:var(--night);font-size:18px}
+#banner{position:fixed;left:16px;right:16px;top:42%;z-index:3;text-align:center;pointer-events:none;font:800 clamp(34px,11vw,58px)/1.1 Unbounded,system-ui,sans-serif;text-shadow:0 2px 24px #0c0a26,0 0 8px #0c0a26}
+#banner small{display:block;font:700 18px/1.4 Figtree,system-ui,sans-serif}
+#mother{position:absolute;left:0;top:0;pointer-events:none}
+#mother canvas{position:absolute}
+#reticle{position:absolute;overflow:visible}
+#reticle path{fill:#fff;stroke:#0c0a26;stroke-width:3;paint-order:stroke;opacity:.42}
+#reticle .hot{opacity:1;stroke-width:4}#reticle .red{fill:#ff3a52}#reticle .hot.lit{fill:#ffe45c}
+#reticle .move{fill:none;stroke:#fff;stroke-width:6}#reticle .move.lit{stroke:#ffe45c}#reticle .under{fill:none;stroke:#0c0a26;stroke-width:11;opacity:.55}
+.row{display:grid;gap:10px;justify-items:center}
+#demo{position:relative;width:min(42vw,26vh,200px);aspect-ratio:1;margin-top:18px}
+#demo span{position:absolute;height:46%;aspect-ratio:1;top:27%;left:27%}
+#demo em{position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:#fff;box-shadow:0 0 18px 6px #ffd23f}
+#board{position:fixed;inset:calc(62px + var(--top,0px)) 0 0;overflow:hidden}
+#board i{position:absolute;border-radius:50%;transition:opacity .13s;animation:pop .2s ease-out}
+#board u{position:absolute;pointer-events:none;background-size:100% 100%}
+#board i.wait{opacity:.5}
+.orbit{position:absolute;border:3px dashed #c99bff;border-radius:50%;pointer-events:none;opacity:.6}
+#board i.lost{opacity:.45}
+#finger{position:absolute;width:76px;height:76px;margin:-38px;border-radius:50%;background:radial-gradient(#fff,#ffe07acc 30%,#ffb80000 70%)}
+.warp{position:absolute;inset:0;background-size:100% 100%;animation:spin 7s linear infinite;pointer-events:none}
+.ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.ring circle{fill:none;stroke:#fff;stroke-width:6}.ring path{fill:#fff}
+.ring .rim{stroke:#ffd75a;stroke-width:5}
+.ride .ring .move{stroke:#e9d2ff}
+.lit .ring path{fill:#ffe45c}.lit .ring .move,.ride.lit .ring .move{stroke:#ffe45c}
+.alarm::after{content:"";position:absolute;inset:-14%;border-radius:50%;background:radial-gradient(#ff203000 52%,#ff2030e0 66%,#ff203000 72%);animation:alarm .7s ease-in-out infinite alternate;pointer-events:none}
+.alarm .ring .rim{stroke:#ff4a55}.alarm.ride .ring .move{stroke:#ffc2c6}.alarm.ride.lit .ring .move{stroke:#ffe45c}
+#board.raid::after{content:"";position:fixed;inset:0;box-shadow:inset 0 0 60px 4px #ff1830;animation:alarm .7s ease-in-out infinite alternate;pointer-events:none}
+#ship{width:96px;height:96px;margin:-48px;background-size:800% 400%!important}
+.aim{height:3px;transform-origin:0 50%;background:repeating-linear-gradient(90deg,#ff5a66 0 12px,#0000 12px 22px)}
+.bolt{width:46px;height:9px;margin:-4.5px -23px;border-radius:9px;background:linear-gradient(90deg,#ff1f3500,#ff3a4c 35%,#fff);box-shadow:0 0 14px 3px #ff2a3c}
+.loose.alarm::after{animation-duration:.25s}
+@keyframes alarm{from{opacity:.2}to{opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pop{from{scale:.5;opacity:0}}
+@media (max-height:720px){#demo{width:min(38vw,19vh);margin-top:12px}#chart{height:80px;margin-top:0}#num{font-size:clamp(64px,13vh,100px)}#pts{margin-bottom:0}}
+@media (prefers-reduced-motion:reduce){#board i,.warp,.alarm::after,#board.raid::after{animation:none;transition:none}}
+</style></head><body>
+<div id="board" hidden></div>
+<div id="banner" aria-live="polite" hidden></div>
+<div id="sync" role="dialog" aria-label="Match the beat" hidden><h2>Match the beat</h2><div id="sgate"></div>
+  <p>The ring should reach the middle of the stars exactly when you hear the beat. Is the sound early or late?</p>
+  <div class="side"><button id="early">Sound is early</button><button id="late">Sound is late</button></div><b id="sval" aria-live="polite"></b><button id="sdone">Done</button></div>
+<div id="app">
+  <header><span id="count"></span><span id="best"></span></header>
+  <div id="mid">
+    <h1 id="ttl">Portal shift</h1>
+    <div id="demo" role="img" aria-label="A finger follows a circling portal while a ring closes in on it"></div>
+    <div id="num" hidden>0</div><div id="pts" hidden></div><div id="say" aria-live="polite" hidden></div>
+    <svg id="chart" hidden></svg>
+  </div>
+  <footer id="foot"><p id="msg"></p>
+    <div class="row"><button id="go">Play</button><div id="lv" role="group" aria-label="Start level"></div><div id="modes" role="group" aria-label="Game mode"></div><div class="side"><button id="mus" aria-pressed="true">Music on</button><button id="tune">Sync</button></div></div></footer>
+</div>
+<script src="mix.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const BEAT=1000;                  // ms between portals; it never changes
+const NEAR=150,LETGO=180;         // how far off a tap, and a release, may be (ms)
+const GOLD=[7,12],HOLD=2;         // a gold portal comes every 7 to 12 portals and is held for 2 beats
+const RIDE=6,REACH=2.2,LAP=3,SLIP=300;   // every second gold one is purple: beats held, beats to reach it, beats per lap, ms you may slip off
+const RAID=[10,14];                      // a red alarm portal comes about every 12 portals, held as long as a purple one
+const AIM=800,RELOAD=750,BOLT=430,CRUISE=150;   // the ship shows its aim for this long (ms) and flies on this long between shots (ms); shot and ship speeds (pixels a second)
+// The main game: portals in a level, how much each level speeds up, and the star rings locked on each mothership.
+// The circle glides at one steady speed, a ring a beat: in, back out, and on to a red one, so 3, 4 and 5 rings make 6, 8 and 10 taps.
+const PER=[30,35,40],FASTER=1.05,RINGS=[3,4,5];
+const WARP=3;                            // Warp mode is Zen at the speed a level 4 would have: this many speed-ups, unlocked by beating level 3
+let game='main',level=1,begin=1,done=0,opened=0,boss=null;
+let TOP=62;window.setTop=n=>{TOP=62+n;document.documentElement.style.setProperty('--top',n+'px');if(mode==='play')size()};      // room for the camera cutout
+let mode='home',beat=BEAT,t0=0,streak=0,offs=[],lastTap=0,overAt=0,best={taps:0,score:0};
+let failed=false,btns=[],INCH=96,warps=null,goldWarp='',rideWarp='',raidWarp='',toRaid=0;
+try{Object.assign(best,JSON.parse(localStorage.getItem('portalshift')||'{}'));if(best.main&&!best.main.open)best.main={level:1,score:best.main.score||0,won:false,open:1};game=best.game||(best.zen?'zen':'main');if(game==='warp'&&!best.main?.won)game='main'}catch{}
+const save=()=>{try{localStorage.setItem('portalshift',JSON.stringify(best))}catch{}};
+// Score: a dead-on tap is worth 500, and every 25 ms closer to the beat multiplies a tap by 1.5.
+// Later taps are worth more: the 2nd counts x1.1, the 3rd x1.2, and so on.
+const points=hits=>Math.round(hits.reduce((p,d,i)=>p+500*1.5**(-Math.abs(d)/25)*(1+i*.1),0));
+const num=n=>n.toLocaleString('en');
+const ms=d=>(Math.abs(d)/1000).toFixed(2)+' s '+(d<0?'early':'late');
+const unlocked=()=>best.main?.open||1;      // the highest level you may start from
+const LOCK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#fff" stroke-width="2.6"/><rect x="4" y="11" width="16" height="11" rx="2.5" fill="#fff"/></svg>';
+const SAY={main:'Tap when the ring meets the stars. Gold: hold and slide. Purple: follow it. Red: dodge. Then take down the mothership.',zen:'No levels, no speeding up. Just portals for as long as you can last.',warp:'Zen at level 4 speed. No motherships, no mercy. How long can you last?'};
+const mine=()=>game==='warp'?best.warp||(best.warp={taps:0,score:0}):best;      // where an endless mode keeps its bests
+function hud(){
+  const m=best.main,e=mine(),open=!!m?.won;$('best').textContent=game!=='main'?'Best '+e.taps+(e.score?' · '+num(e.score):''):!m?'':'Best '+num(m.score)+(m.won?' · Beaten':' · Level '+m.level);
+  $('modes').innerHTML=[['main','Main'],['zen','Zen'],['warp','Warp']].map(([k,n])=>{const shut=k==='warp'&&!open;return`<button id="m-${k}" data-m="${k}" aria-pressed="${game===k}"${shut?' disabled aria-label="Warp mode, locked. Beat level 3 to open it"':''}>${n}${shut?' '+LOCK:''}</button>`}).join('');$('lv').hidden=game!=='main';
+  $('lv').innerHTML='Level '+RINGS.map((_,i)=>{const n=i+1,shut=n>unlocked();return`<button id="l${n}" data-l="${n}" aria-pressed="${begin===n}" aria-label="${shut?`Level ${n}, locked. Beat level ${n-1} to open it`:`Start at level ${n}`}"${shut?' disabled':''}>${shut?LOCK:n}</button>`}).join('');
+  if(mode==='home'){$('msg').textContent=SAY[game];$('go').textContent={main:'Play',zen:'Play Zen',warp:'Play Warp'}[game]}
+}
+
+// ---------- music: one 128 s blend of four loops that plays on and on; the portals line up with it, so it never has to jump ----------
+const LEN=128,VOL=.6;
+let ac=null,tune=null,gain=null,began=0,grid=0,speed=1,song=null,turn=null;
+const TRUST=.05;      // phones can overstate how delayed their sound is, so believe at most this much; the Sync screen corrects the rest
+const lag=()=>Math.min(TRUST,ac.outputLatency||ac.baseLatency||0)+(best.sync||0)/1000;
+let syncing=false;
+function setup(){
+  const A=window.AudioContext||window.webkitAudioContext;if(ac||!A)return;
+  ac=new A();gain=ac.createGain();gain.gain.value=best.mute?0:VOL;gain.connect(ac.destination);
+  new Promise(ok=>ok(Uint8Array.from(atob(window.MIX),c=>c.charCodeAt(0)).buffer)).then(b=>new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{tune=b;if(mode==='play'||syncing)strike()}).catch(()=>{});
+}
+function strike(){       // the very first start: put the beat on the portals
+  if(!ac||!tune||began||ac.state!=='running')return;
+  let w=ac.currentTime+(grid-performance.now())/1000-lag();while(w<ac.currentTime+.03)w+=1/speed;
+  const n=ac.createBufferSource(),lead=tune.duration>LEN?Math.min(tune.duration-LEN,.0251):0;n.buffer=tune;n.loop=true;n.loopStart=lead;n.loopEnd=Math.min(tune.duration,lead+LEN);n.playbackRate.value=speed;n.connect(gain);n.start(w,lead);began=w;song=n;turn={at:w,long:0,pos:0,a:speed,b:speed};
+}
+function wake(){         // phones keep sound asleep until a tap; only line the music up once its clock is really running
+  const run=grid;Promise.resolve(ac.resume()).catch(()=>{}).then(()=>{const a=ac.currentTime;let n=0;const f=()=>{if(grid!==run||mode!=='play'&&!syncing)return;if(ac.currentTime>a)strike();else if(++n<200)setTimeout(f,15)};f()});
+}
+const pos=t=>{const k=turn,x=t-k.at;return x<=0?k.pos+x*k.a:x<k.long?k.pos+k.a*x+(k.b-k.a)*x*x/(2*k.long):k.pos+k.long*(k.a+k.b)/2+(x-k.long)*k.b};      // where the song is at a moment on the audio clock
+function tempo(v,long){          // glide the song, and with it the beat, to a new speed
+  if(v===speed)return;speed=v;if(!song||ac.state!=='running')return song&&(song.playbackRate.value=v,turn={at:ac.currentTime,long:0,pos:pos(ac.currentTime),a:v,b:v});
+  const t=ac.currentTime+.02;turn={at:t,long,pos:pos(t),a:turn.b,b:v};song.playbackRate.cancelScheduledValues(t);song.playbackRate.setValueAtTime(turn.a,t);song.playbackRate.linearRampToValueAtTime(v,t+long);
+}
+function downbeat(soonest){      // the page time of the first beat of the song at or after a moment, as it is heard
+  if(!began||ac.state!=='running')return soonest;
+  const now=performance.now(),here=ac.currentTime-lag(),t=Math.max(here+(soonest-now)/1000,turn.at+turn.long),q=pos(t);return now+(t+(Math.ceil(q-1e-4)-q)/turn.b-here)*1000;
+}
+const mus=()=>{$('mus').textContent=best.mute?'Music off':'Music on';$('mus').setAttribute('aria-pressed',!best.mute)};
+
+// ---------- painting tools ----------
+const h2=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
+function noise(x,y){const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);return(h2(i,j)*(1-u)+h2(i+1,j)*u)*(1-v)+(h2(i,j+1)*(1-u)+h2(i+1,j+1)*u)*v}
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const svg=(b,w=120,h=120)=>'url("data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}">${b}</svg>`)+'")';
+
+// ---------- space ----------
+const WARPS=[['#ff7a00','#ffd21f'],['#0a84ff','#27e6ff'],['#ff1f8f','#ff8ad8'],['#12c94f','#c6ff2e'],['#7a2bff','#d05bff'],['#8fb0ff','#f4f8ff'],['#00c9b1','#ffe45c']];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),ease=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
+function warp([c1,c2],n){
+  const S=300,c=canvas(S,S),x=c.getContext('2d'),im=x.createImageData(S,S),A=hex(c1),Z=hex(c2);
+  for(let j=0,k=0;j<S;j++)for(let i=0;i<S;i++,k+=4){
+    const a=(i-150)/150,b=(j-150)/150,r=Math.hypot(a,b);if(r>1)continue;
+    const w=noise(a*3+n*9+20,b*3+20)*2.6,arm=.5+.5*Math.sin(3*Math.atan2(b,a)+8*Math.log(r+.1)+w),fine=.5+.5*Math.sin(7*Math.atan2(b,a)+13*Math.log(r+.1)+w*2);
+    const rim=Math.exp(-(((r-.87)/.055)**2)),body=(.3+.6*arm*arm+.16*fine)*ease(.3,.72,r),hot=rim*(.45+.4*fine);
+    for(let m=0;m<3;m++){const t=A[m]+(Z[m]-A[m])*Math.min(1,arm*.75+rim*.12);im.data[k+m]=Math.min(255,[14,8,40][m]*(1-body)+t*Math.min(1.15,body+rim*.8)+255*hot*.16)}
+    im.data[k+3]=255*(1-ease(.91,1,r))*(.9+.1*rim);
+  }
+  x.putImageData(im,0,0);return'url('+c.toDataURL()+')';
+}
+function sky(){
+  const w=800,h=1300,c=canvas(w,h),x=c.getContext('2d');let g=x.createLinearGradient(0,0,w*.5,h);
+  [[0,'#0a1036'],[.5,'#1a0e42'],[1,'#071a2c']].forEach(a=>g.addColorStop(...a));x.fillStyle=g;x.fillRect(0,0,w,h);
+  for(const[X,Y,R,k]of[[140,230,420,'255,60,150'],[700,480,460,'30,150,255'],[220,860,430,'20,210,180'],[690,1130,420,'255,130,50'],[430,620,300,'150,80,255']]){g=x.createRadialGradient(X,Y,0,X,Y,R);g.addColorStop(0,`rgba(${k},.26)`);g.addColorStop(1,`rgba(${k},0)`);x.fillStyle=g;x.fillRect(0,0,w,h)}
+  for(let i=0;i<620;i++){const z=Math.random()**4*2.3+.5;x.globalAlpha=.35+Math.random()*.65;x.fillStyle=['#fff','#fff','#cfe6ff','#ffe3c2','#ffd0ee'][i%5];x.beginPath();x.arc(Math.random()*w,Math.random()*h,z,0,7);x.fill()}
+  x.globalAlpha=.9;x.fillStyle='#fff';for(let i=0;i<16;i++){const X=Math.random()*w,Y=Math.random()*h,z=5+Math.random()*8;x.beginPath();for(let q=0;q<8;q++){const R=q%2?z*.14:z,a=q*Math.PI/4;x.lineTo(X+Math.cos(a)*R,Y+Math.sin(a)*R)}x.fill()}
+  return'url('+c.toDataURL('image/jpeg',.9)+')';
+}
+const R0=90,R1=36;      // the ring starts at the portal's rim and closes onto the circle of stars
+const star=(X,Y,z)=>{let d='';for(let q=0;q<8;q++){const R=q%2?z*.36:z,a=q*Math.PI/4;d+=(q?'L':'M')+(X+Math.cos(a)*R).toFixed(1)+' '+(Y+Math.sin(a)*R).toFixed(1)}return d+'z'};
+const STARS=Array.from({length:10},(_,i)=>star(100+Math.cos(i*.6283)*R1,100+Math.sin(i*.6283)*R1,8)).join('');
+const gate=(bg,gold)=>`<b class="warp" style='background-image:${bg}'></b><svg class="ring" viewBox="0 0 200 200"><path d="${STARS}"/>${gold?'<circle class="rim" cx="100" cy="100" r="95"/>':''}<circle class="move" cx="100" cy="100" r="${R0}"/></svg>`;
+const R2=101,OUTER=Array.from({length:18},(_,i)=>star(100+Math.cos(i*.34907)*R2,100+Math.sin(i*.34907)*R2,9)).join('');      // the landing portal wears its stars on the outside
+const exit=bg=>`<b class="warp" style='background-image:${bg}'></b><svg class="ring" viewBox="0 0 200 200"><path d="${OUTER}"/><circle class="move" cx="100" cy="100" r="0"/></svg>`;
+const grow=(e,q)=>e.querySelector('.move').setAttribute('r',(Math.max(0,Math.min(1.06,q))*R2).toFixed(2));
+const CHEV=svg('<path d="M14 8L30 24L14 40" fill="none" stroke="#ffe48a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>',44,48);
+function close(e,q){     // q runs from 0 (ring at the rim) to 1 (ring on the stars) and a little past
+  const c=e.querySelector('.move');c.setAttribute('r',Math.max(4,R0+(R1-R0)*q).toFixed(2));c.style.opacity=q>1?Math.max(0,1-(q-1)*4):1;
+}
+
+// ---------- the board ----------
+const place=b=>{b.e.style.translate=b.x+'px '+b.y+'px'};
+function bit(css,frames,ms){const u=document.createElement('u');u.style.cssText=css;$('board').prepend(u);const k=u.animate(frames,{duration:ms,easing:'ease-out',fill:'forwards'});k.onfinish=()=>u.remove()}
+
+let dueNext=0,lastWarp=-1,from=null,toGold=0,golds=0,hold=null;
+const lull=()=>RAID[0]+Math.floor(Math.random()*(RAID[1]-RAID[0]+1));
+const gap=()=>GOLD[0]+Math.floor(Math.random()*(GOLD[1]-GOLD[0]+1));
+function away(o){const w=innerWidth,h=innerHeight-TOP,m=INCH/2+10;let p,n=0;do p={x:m+Math.random()*Math.max(0,w-2*m),y:m+Math.random()*Math.max(0,h-2*m)};while(o.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<INCH*1.2)&&++n<300);return p}
+function gild(b){        // turn a portal into the start of a slide: add the landing portal and the track between them
+  const ride=++golds%2===0,z=ride?INCH*.82:INCH,w=innerWidth,h=innerHeight-TOP;let p,lap=null;
+  if(ride){              // the landing portal will travel around a loop that fits on the screen
+    const R=Math.max(40,Math.min((Math.min(w,h)-z)/2-14,z));let far=-1;
+    for(let i=0;i<80;i++){const c={cx:z/2+12+R+Math.random()*Math.max(0,w-z-24-2*R),cy:z/2+12+R+Math.random()*Math.max(0,h-z-24-2*R),R,a:Math.random()*6.283,dir:Math.random()<.5?1:-1,v:0};
+      const q={x:c.cx+Math.cos(c.a)*R,y:c.cy+Math.sin(c.a)*R},g=Math.min(INCH*1.25,Math.hypot(q.x-b.x,q.y-b.y));if(g>far){far=g;p=q;lap=c}}
+  }else p=away([b]);
+  const e=document.createElement('i'),k=document.createElement('u'),dx=p.x-b.x,dy=p.y-b.y,L=Math.hypot(dx,dy),T=INCH*.3,art=ride?rideWarp:goldWarp;
+  e.className=ride?'wait ride':'wait';e.style.cssText=`width:${z}px;height:${z}px;left:${-z/2}px;top:${-z/2}px;pointer-events:none`;e.innerHTML=exit(art);
+  k.style.cssText=`width:${L}px;height:${T}px;left:${b.x}px;top:${b.y-T/2}px;transform-origin:0 50%;transform:rotate(${Math.atan2(dy,dx)}rad);background-size:auto 100%;opacity:.75`;k.style.backgroundImage=CHEV;
+  $('board').prepend(k,e);b.gold=true;b.track=k;b.cols=ride?['#9a3bff','#ffd02e']:['#ffc928','#fff3a8'];
+  if(ride){b.e.innerHTML=gate(art,1);const o=document.createElement('u');o.className='orbit';o.style.cssText=`width:${2*lap.R}px;height:${2*lap.R}px;left:${lap.cx-lap.R}px;top:${lap.cy-lap.R}px`;$('board').prepend(o);b.orbit=o}
+  b.end={...p,e,z,lap,big:ride,beat,due:b.due+(ride?RIDE:HOLD)*beat,cols:b.cols};place(b.end);
+}
+function carry(dt,t){    // move the purple portal around its loop, and check the finger is still on it
+  const{b,end}=hold,o=end.lap;if(hold.id==='key'){hold.x=end.x;hold.y=end.y}
+  const on=Math.hypot(hold.x-end.x,hold.y-end.y)<=end.z*.5;
+  if(on&&!hold.there){hold.there=true;b.track.style.opacity=0}
+  if(hold.there){o.v+=(6.283/(LAP*end.beat/1000)-o.v)*Math.min(1,dt*3);o.a+=o.dir*o.v*dt;end.x=o.cx+Math.cos(o.a)*o.R;end.y=o.cy+Math.sin(o.a)*o.R;place(end)}
+  hold.off=on?0:hold.off||t;end.e.classList.toggle('lost',hold.there&&!on);
+  if(hold.there?!on&&t-hold.off>SLIP:t>b.due+REACH*end.beat)over(hold.there?'Fell off':'Too slow',null,hold.there?'The purple portal got away from you.':'You didn’t reach the purple portal in time.');
+}
+// ---------- the raid: a little ship hunts the portal you are dragging ----------
+const fleet=k=>{const m=new Image();m.src=k+'.webp';return m},MOTHER=[1,2,3].map(n=>fleet('mother'+n));[1,2,3].forEach(n=>fleet('mini'+n));
+const face=(k,a)=>{const i=((Math.round(a/6.28319*32)%32)+32)%32;k.style.backgroundPosition=`${i%8/7*100}% ${Math.floor(i/8)/3*100}%`};      // 32 baked headings, so the light stays put as it turns
+let raid=null;
+function scramble(b,t){
+  const n=b.end,e=document.createElement('i');e.className='ride alarm';e.style.cssText=`width:${n.z}px;height:${n.z}px;left:${-n.z/2}px;top:${-n.z/2}px;pointer-events:none`;e.innerHTML=exit(raidWarp);$('board').append(e);n.e=e;place(n);
+  const k=document.createElement('u');k.id='ship';k.style.backgroundImage=`url(mini${game==='main'?level:game==='warp'?3:1}.webp)`;$('board').append(k);$('board').classList.add('raid');
+  const w=innerWidth,x=n.x<w/2?w+50:-50;raid={k,x,y:n.y<(innerHeight-TOP)/2?innerHeight*.62:innerHeight*.16,a:x<0?0:3.14,v:CRUISE,tx:0,ty:0,bolts:[],aim:null,next:t+1100,end:n};perch();
+}
+function perch(){        // head for a spot near the edge: away from the portal, and a leisurely flight from here
+  const w=innerWidth,h=innerHeight-TOP,m=44,far=(p,q)=>Math.hypot(p[0]-q.x,p[1]-q.y);
+  const l=[[m,m],[w/2,m],[w-m,m],[m,h*.3],[w-m,h*.3],[m,h*.65],[w-m,h*.65],[m,h-m],[w/2,h-m],[w-m,h-m]].filter(p=>far(p,raid)>90);
+  const ok=l.filter(p=>far(p,raid.end)>Math.min(260,h*.4)),pick=(ok.length?ok:l).sort((a,b)=>far(a,raid)-far(b,raid)).slice(0,3);
+  const p=pick[Math.floor(Math.random()*pick.length)];raid.tx=p[0];raid.ty=p[1];
+}
+function dodge(dt,t){
+  const n=hold.end,R=raid,w=innerWidth,h=innerHeight-TOP,m=n.z/2+4;
+  if(!hold.loose){n.x=Math.max(m,Math.min(w-m,hold.x+hold.ox));n.y=Math.max(m,Math.min(h-m,hold.y+hold.oy));place(n)}
+  const gx=R.tx-R.x,gy=R.ty-R.y,g=Math.hypot(gx,gy),go=R.aim?0:Math.min(CRUISE,g*2.5);      // eases in and out of a steady cruise
+  R.v+=(go-R.v)*(1-Math.exp(-dt*5));if(g>1){const q=Math.min(1,R.v*dt/g);R.x+=gx*q;R.y+=gy*q}
+  if(R.aim)R.aim.e.style.translate=`${R.x-R.aim.x}px ${R.y-R.aim.y}px`;
+  else{
+    let da=Math.atan2(n.y-R.y,n.x-R.x)-R.a;da=Math.atan2(Math.sin(da),Math.cos(da));R.a+=da*(1-Math.exp(-dt*7));
+    if(t>=R.next&&t<n.due-1300&&Math.abs(da)<.12&&R.x>24&&R.x<w-24){                 // lock on: the line shows where the shot will go
+      const e=document.createElement('u');e.className='aim';e.style.cssText=`width:${Math.hypot(w,h)}px;left:${R.x}px;top:${R.y-1.5}px;transform:rotate(${R.a}rad)`;$('board').append(e);R.aim={e,x:R.x,y:R.y,at:t+AIM};
+    }
+  }
+  if(R.aim&&t>=R.aim.at){
+    R.aim.e.remove();R.aim=null;R.next=t+RELOAD;const e=document.createElement('u');e.className='bolt';$('board').append(e);
+    R.bolts.push({e,x:R.x+Math.cos(R.a)*40,y:R.y+Math.sin(R.a)*40,a:R.a});perch();
+  }
+  R.k.style.translate=R.x+'px '+R.y+'px';face(R.k,R.a);
+  for(const b of R.bolts){
+    b.x+=Math.cos(b.a)*BOLT*dt;b.y+=Math.sin(b.a)*BOLT*dt;b.e.style.translate=b.x+'px '+b.y+'px';b.e.style.rotate=b.a+'rad';
+    if(Math.hypot(b.x-n.x,b.y-n.y)<n.z*.36)return over('Shot down',null,'The ship hit your portal.');
+  }
+  R.bolts=R.bolts.filter(b=>b.x>-60&&b.y>-60&&b.x<w+60&&b.y<h+60||b.e.remove());
+}
+function retreat(){      // the ship gives up once you let go in time
+  if(!raid)return;const R=raid;face(R.k,R.x<innerWidth/2?3.14:0);raid=null;$('board').classList.remove('raid');R.aim?.e.remove();R.bolts.forEach(b=>b.e.remove());
+  R.k.animate([{opacity:1},{translate:`${R.x<innerWidth/2?-90:innerWidth+90}px ${R.y-60}px`,opacity:1}],{duration:900,easing:'ease-in'}).onfinish=()=>R.k.remove();
+}
+function grab(b,id,x,y){
+  const n=b.end,w=innerWidth,h=innerHeight-TOP;if(b.raid)scramble(b,performance.now());hold={b,end:n,id,x,y,ox:b.x-x,oy:b.y-y,there:false,off:0,edge:Math.max(n.x,w-n.x,n.y,h-n.y)};      // edge: how far the big ring starts from the portal
+  b.e.style.opacity=b.raid?0:.35;b.e.classList.remove('alarm');b.end.e.classList.remove('wait');
+  const f=document.createElement('u');f.id='finger';$('board').append(f);follow(x,y);
+}
+let spark=0;
+function follow(x,y){
+  const f=$('finger');if(hold){hold.x=x;hold.y=y}if(!f)return;f.style.left=x+'px';f.style.top=y+'px';const t=performance.now();
+  if(!calm&&t-spark>45){spark=t;bit(`width:14px;height:14px;left:${x-7+Math.random()*30-15}px;top:${y-7+Math.random()*30-15}px;background:#ffe27a;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)`,[{opacity:1,scale:1},{opacity:0,scale:.2}],500)}
+}
+function regrab(id,x,y){
+  const n=hold.end;if(Math.hypot(x-n.x,y-n.y)>n.z*.68)return;
+  Object.assign(hold,{id,x,y,ox:n.x-x,oy:n.y-y,loose:false});n.e.classList.remove('loose');const f=document.createElement('u');f.id='finger';$('board').append(f);follow(x,y);
+}
+function letGo(t,x,y){
+  if(!hold||mode!=='play')return;const{b,end}=hold,d=t-end.due,on=b.raid||Math.hypot(x-end.x,y-end.y)<=end.z*.56;
+  if(b.raid&&d<-LETGO){   // letting go of a red one is not a loss: it just sits there while the ship locks on, until you grab it again
+    hold.id=null;hold.loose=true;end.e.classList.add('loose');$('finger')?.remove();if(raid&&!raid.aim)raid.next=Math.min(raid.next,t+300);return;
+  }
+  if(Math.abs(d)>LETGO||!on){failed=true;offs.push(d);return Math.abs(d)>LETGO?over(d<0?'Let go too early':'Held too long',d,'You let go '+ms(d)+'.'):over('Slid off',d,'You let go outside the gold portal.')}
+  offs.push(d);streak++;window.App?.buzz?.();done++;tally();hold=null;lastTap=t;$('finger')?.remove();b.track?.remove();b.orbit?.remove();retreat();b.e.remove();hop(end);
+}
+function open(t){        // the next portal appears as the one before it comes due
+  const w=innerWidth,h=innerHeight-TOP,m=INCH/2+8;let p,n=0;
+  do p={x:m+Math.random()*Math.max(0,w-2*m),y:m+Math.random()*Math.max(0,h-2*m)};while(from&&Math.hypot(p.x-from.x,p.y-from.y)<INCH*1.15&&++n<200);
+  let k;do k=Math.floor(Math.random()*warps.length);while(k===lastWarp||k===0);lastWarp=k;      // no amber portals beside gold ones
+  const gold=--toGold<=0,raid=--toRaid<=0&&!gold;
+  const e=document.createElement('i'),b={...p,e,born:dueNext,due:dueNext+beat,cols:WARPS[k]};opened++;
+  e.style.cssText=`width:${INCH}px;height:${INCH}px;left:${-INCH/2}px;top:${-INCH/2}px`;e.innerHTML=gold?gate(goldWarp,1):raid?gate(raidWarp,1):gate(warps[k]);$('board').prepend(e);btns.push(b);place(b);if(gold){toGold=gap();gild(b)}
+  if(raid){toRaid=lull();e.classList.add('alarm');b.gold=b.raid=true;b.cols=['#ff2436','#ffc2c6'];b.end={...p,e:null,z:INCH*.72,big:true,beat,due:b.due+RIDE*beat,cols:b.cols}}
+  if(from&&!calm){       // a comet shows the way
+    const dx=p.x-from.x,dy=p.y-from.y,L=INCH*.7;
+    bit(`width:${L}px;height:7px;left:${from.x-L}px;top:${from.y-3}px;border-radius:7px;transform-origin:100% 50%;transform:rotate(${Math.atan2(dy,dx)}rad);background:linear-gradient(90deg,#fff0,${b.cols[0]},#fff)`,[{translate:'0 0',opacity:1},{translate:`${dx}px ${dy}px`,opacity:1,offset:.85},{translate:`${dx}px ${dy}px`,opacity:0}],330);
+  }
+  from=b.end||p;dueNext=b.end?b.end.due:dueNext+beat;
+}
+function hop(b){
+  btns=btns.filter(o=>o!==b);b.e.style.pointerEvents='none';
+  b.e.animate([{scale:1,opacity:1},{scale:calm?1:1.45,opacity:0}],{duration:260,easing:'ease-out',fill:'forwards'}).onfinish=()=>b.e.remove();
+  for(let i=0;i<12;i++){const a=i/12*6.28,d=INCH*(calm?.3:.55+Math.random()*.45),z=INCH*(.07+Math.random()*.08);
+    bit(`width:${z}px;height:${z}px;left:${b.x-z/2}px;top:${b.y-z/2}px;background:${[...b.cols,'#fff'][i%3]};clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)`,[{translate:'0 0',opacity:1},{translate:`${Math.cos(a)*d}px ${Math.sin(a)*d}px`,opacity:0}],650)}
+}
+
+// ---------- the mothership ----------
+const TINT=[['#27e6ff','#16a3c4'],['#ffb22e','#c9731a'],['#ff3a52','#a8142c']];
+function banner(big,small='',long=1700){
+  const b=$('banner');b.hidden=false;b.textContent=big;if(small){const k=document.createElement('small');k.textContent=small;b.append(k)}b.till=performance.now()+long;
+}
+function tally(){$('count').textContent=boss?boss.left===1?'Final hit':boss.left?boss.left+' hits left':'':game==='main'?done+' / '+PER[level-1]:streak}
+const ringOf=(R,z)=>{const n=Math.max(10,Math.round(6.283*R/20));return Array.from({length:n},(_,i)=>star(Math.cos(i*6.2832/n)*R,Math.sin(i*6.2832/n)*R,z)).join('')};
+function summon(at){     // the portals stop and the mothership drifts in, with star rings locked on its core
+  const n=RINGS[level-1],w=innerWidth,h=innerHeight-TOP,red=Math.min(w/2-24,h/2-34,185),low=Math.max(26,INCH*.19),rad=Array.from({length:n+1},(_,i)=>low+(red-low)*i/n);
+  const order=[];for(let i=n-1;i>=0;i--)order.push(i);for(let i=1;i<n;i++)order.push(i);order.push(n);      // in, back out, then the red one
+  const step=(red-low)/n,steps=order.map((g,i)=>({g,due:at+(5+i)*beat})),path=[[steps[0].due-3*beat,rad[n-1]+3*step],...steps.map(q=>[q.due,rad[q.g]]),[steps[steps.length-1].due+3*beat,red+3*step]];
+  const W=Math.min(w*[.98,1.04,1.1][level-1],red*2.35),H=W*.86,S=red+20,e=document.createElement('div');e.id='mother';
+  e.innerHTML=`<canvas width="500" height="430" style="width:${W}px;height:${H}px;left:${-W/2}px;top:${-H/2}px"></canvas><svg id="reticle" style="left:${-S}px;top:${-S}px;width:${2*S}px;height:${2*S}px" viewBox="${-S} ${-S} ${2*S} ${2*S}">${rad.map((R,i)=>`<path d="${ringOf(R,i===n?10:8)}"${i===n?' class="red" style="display:none"':''}/>`).join('')}<circle class="under"/><circle class="move"/></svg>`;
+  $('board').append(e);const v=e.lastChild;
+  boss={e,cx:e.firstChild.getContext('2d'),art:MOTHER[level-1],paths:[...v.querySelectorAll('path')],ring:v.querySelector('.move'),under:v.querySelector('.under'),v,rad,steps,path,step,k:0,left:steps.length,saved:false,dead:0,born:at,W,H,red,x:w/2,y:-H,shake:0,scars:[],bank:0};
+  banner('Mothership','Tap as the circle hits each ring of stars',3*beat);tally();
+}
+function roam(t){        // slow drift, easing in from above, banking as it goes
+  const B=boss,w=innerWidth,h=innerHeight-TOP,s=(t-B.born)/1000,ax=Math.max(0,w/2-B.red-8),ay=Math.max(0,h/2-B.red-24),k=1-Math.exp(-s*1.5);
+  B.x=w/2+Math.sin(s*.7)*ax;B.y=-B.H*(1-k)+(h/2+Math.sin(s*.45)*ay*.75)*k;B.bank=Math.cos(s*.7)*.92;B.shake*=.9;
+  B.e.style.translate=`${B.x+(Math.random()-.5)*B.shake}px ${B.y+(Math.random()-.5)*B.shake}px`;
+}
+function paintShip(t){   // blend the two nearest baked angles, then burn the battle damage on top
+  const B=boss,c=B.cx,f=7+7*B.bank,i=Math.min(13,Math.floor(f)),a=f-i;if(!B.art.complete||!B.art.naturalWidth)return;
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,500,430);
+  for(const[j,o]of[[i,1],[i+1,a]]){c.globalAlpha=o;c.setTransform(1,0,0,1,250,215);c.rotate(.16*(f-j)/7);c.drawImage(B.art,j%5*500,Math.floor(j/5)*430,500,430,-250,-215,500,430)}
+  const roll=Math.cos(.52*B.bank),tilt=.16*B.bank;c.setTransform(1,0,0,1,250,215);c.rotate(tilt);
+  for(const q of B.scars){
+    const x=q.x*roll,y=q.y*.93,z=q.z;let g=c.createRadialGradient(x,y,0,x,y,z);g.addColorStop(0,'rgba(10,6,14,.95)');g.addColorStop(.55,'rgba(14,8,16,.8)');g.addColorStop(1,'rgba(14,8,16,0)');c.globalAlpha=1;c.fillStyle=g;c.beginPath();c.ellipse(x,y,z*roll,z*.93,0,0,7);c.fill();
+    g=c.createRadialGradient(x,y,0,x,y,z*.6);g.addColorStop(0,'#fff1b8');g.addColorStop(.35,'#ff8a1f');g.addColorStop(1,'rgba(200,30,10,0)');c.globalAlpha=.55+.35*Math.sin(t*.011+q.p)+.1*Math.sin(t*.037+q.p);c.fillStyle=g;c.beginPath();c.ellipse(x,y,z*.6*roll,z*.55,0,0,7);c.fill();
+  }
+  if(B.left===1){const g=c.createRadialGradient(0,0,0,0,0,120);g.addColorStop(0,'rgba(255,240,230,.95)');g.addColorStop(.3,'rgba(255,50,70,.75)');g.addColorStop(1,'rgba(255,20,50,0)');c.globalAlpha=calm?.7:.55+.4*Math.sin(t*.0105);c.fillStyle=g;c.fillRect(-120,-120,240,240)}
+  c.globalAlpha=1;
+}
+function circle(t){      // straight lines between [time, radius] points: never waiting, never easing
+  const p=boss.path;let i=p.findIndex(q=>q[0]>t);if(i<0)i=p.length-1;if(!i)i=1;const[a,ra]=p[i-1],[b,rb]=p[i];return Math.max(4,ra+(rb-ra)*Math.max(0,(t-a)/(b-a)));
+}
+function fight(t){
+  const B=boss;roam(t);paintShip(t);
+  if(B.dead){if(t>B.dead+2300)cleared();return}
+  const q=B.steps[B.k],lit=t>=q.due-8,R=circle(t).toFixed(1);B.ring.setAttribute('r',R);B.under.setAttribute('r',R);B.ring.classList.toggle('lit',lit);
+  B.v.style.opacity=Math.max(0,Math.min(1,(t-B.born)/beat-1.6));
+  B.paths.forEach((p,i)=>{p.classList.toggle('hot',i===q.g);p.classList.toggle('lit',i===q.g&&lit)});
+  if(t>q.due+NEAR+60)slip('Missed a ring',null);
+}
+function shoot(t){       // anywhere on the screen counts
+  const B=boss;if(B.dead)return;const q=B.steps[B.k],d=t-q.due;if(d<-600)return;
+  lastTap=t;if(Math.abs(d)>NEAR)return slip(d<0?'Too early':'Too late',d);
+  offs.push(d);streak++;window.App?.buzz?.();B.k++;B.left--;B.shake=16;
+  const a=Math.random()*6.283,z=.42+Math.random()*.4,hx=Math.cos(a)*z*158,hy=Math.sin(a)*z*132,u=B.W/500;B.scars.push({x:hx,y:hy,z:26+Math.random()*16,p:a*9});burst(B.x+hx*u,B.y+hy*u,15,INCH*.65);
+  if(!calm)B.paths[q.g].animate([{transform:'scale(1.16)'},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
+  if(B.left===1){const p=B.paths[B.paths.length-1];p.style.display='';if(!calm)p.animate([{transform:'scale(.5)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:380,easing:'ease-out'})}
+  tally();
+  if(!B.left){B.dead=t;B.v.style.opacity=0;if(level<RINGS.length)tempo(FASTER**level,1.6);
+    for(let i=0;i<9;i++)burst(B.x+(Math.random()-.5)*B.W*.7,B.y+(Math.random()-.5)*B.H*.7,12,INCH*(.7+Math.random()*.6),i*.14);
+    B.e.firstChild.animate([{opacity:1,scale:1},{opacity:1,scale:1.06,offset:.6},{opacity:0,scale:calm?1:1.6}],{duration:1500,easing:'ease-in',fill:'forwards'});banner(level<RINGS.length?'Mothership down!':'You did it!','',2200)}
+}
+function burst(x,y,n,far,wait=0){
+  const C=[...TINT[level-1],'#8f9bbd','#ffb347'];for(let i=0;i<n;i++){const a=i/n*6.283+Math.random()*.5,d=far*(calm?.4:.5+Math.random()*.6),z=INCH*(.06+Math.random()*.1);
+    const u=document.createElement('u');u.style.cssText=`width:${z}px;height:${z}px;left:${x-z/2}px;top:${y-z/2}px;background:${C[i%4]};z-index:2;opacity:0;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)`;$('board').append(u);
+    u.animate([{translate:'0 0',opacity:1},{translate:`${Math.cos(a)*d}px ${Math.sin(a)*d}px`,opacity:0}],{duration:700,delay:wait*1000,easing:'ease-out'}).onfinish=()=>u.remove()}
+}
+function slip(why,d){    // one second chance a fight: the circle turns back a ring and comes at the same one again
+  const B=boss,now=performance.now();
+  if(B.saved){if(d!=null){failed=true;offs.push(d)}return over(why,d,(d==null?'The circle passed without a tap.':'Your last tap was '+ms(d)+'.'))}
+  B.saved=true;const back=B.k?B.rad[B.steps[B.k-1].g]:B.rad[B.steps[0].g]+B.step,from=circle(now);for(let i=B.k;i<B.steps.length;i++)B.steps[i].due+=2*beat;
+  const left=B.steps.slice(B.k),end=left[left.length-1].due;B.path=[[now,from],[left[0].due-beat,back],...left.map(q=>[q.due,B.rad[q.g]]),[end+3*beat,B.red+3*B.step]];B.shake=6;banner(why+'!','Last chance',1100);
+}
+function cleared(){
+  boss.e.remove();boss=null;if(level>=RINGS.length)return won();
+  level++;begin=level;best.main={level,score:0,won:false,...best.main};best.main.open=Math.max(best.main.open||1,level);best.main.level=Math.max(best.main.level,level);save();launch(downbeat(performance.now()+600));
+}
+function launch(at){     // start a level (or Zen) with its first portal opening on a beat
+  beat=BEAT/speed;t0=dueNext=grid=at;from=null;hold=null;btns=[];golds=0;toGold=gap();toRaid=lull();raid=null;done=opened=0;$('board').classList.remove('raid');
+  if(game==='main')banner('Level '+level,level===1?'':'A little faster');tally();
+}
+
+function size(){          // phones pack about 153 page pixels into a real inch, tablets about 132, computers 96
+  const touch=matchMedia('(pointer:coarse)').matches,big=Math.min(innerWidth,innerHeight)>=740;
+  INCH=Math.min(Math.round((touch?big?132:153:96)*1.12),Math.round(innerWidth*.46));
+  const m=INCH/2;for(const b of btns){b.x=Math.max(m,Math.min(innerWidth-m,b.x));b.y=Math.max(m,Math.min(innerHeight-TOP-m,b.y));place(b)}
+}
+
+// ---------- the game ----------
+function show(playing,result){
+  $('board').hidden=!playing;$('foot').hidden=playing;$('count').textContent=playing?'0':'';
+  $('ttl').hidden=$('demo').hidden=playing||result;$('num').hidden=$('say').hidden=!result;$('pts').hidden=!result||!streak;$('chart').toggleAttribute('hidden',!result||!offs.length);
+}
+function play(){
+  $('board').textContent='';boss=null;size();mode='play';streak=0;offs=[];failed=false;level=game==='main'?begin:1;
+  const fresh=ac&&!began;tempo(FASTER**(game==='main'?level-1:game==='warp'?WARP:0),.5);
+  show(true,false);launch(downbeat(performance.now()+(game==='main'?900:500)));
+  if(fresh)wake();else if(ac)ac.resume().catch(()=>{});$('go').blur();
+}
+function tap(t,el,id,x,y){
+  if(mode==='play'&&hold?.loose)return regrab(id,x,y);
+  if(mode!=='play'||hold||t-lastTap<120)return;                // ignore a finger bouncing
+  if(boss)return shoot(t);
+  const b=btns[0];if(!b||b.e!==el)return;lastTap=t;            // portals go in order
+  const d=t-b.due;offs.push(d);
+  if(Math.abs(d)>NEAR){failed=true;return over(d<0?'Too early':'Too late',d)}
+  streak++;window.App?.buzz?.();if(!b.gold)done++;tally();
+  if(b.gold){btns=btns.filter(o=>o!==b);grab(b,id,x,y)}else hop(b);
+}
+function over(why,d,txt){
+  mode='over';hold=null;overAt=performance.now();
+  if(game==='main')return fell(why,d,txt);
+  const hits=offs.slice(0,streak),p=points(hits),near=Math.min(...hits.map(Math.abs)),avg=hits.reduce((a,o)=>a+Math.abs(o),0)/streak,e=mine(),longer=streak>e.taps,high=p>e.score;
+  if(longer||high){e.taps=Math.max(e.taps,streak);e.score=Math.max(e.score,p);save()}
+  const rec=longer&&high?'New best!':high?'High score!':longer?'Most taps yet!':'';
+  show(false,true);$('num').textContent=streak;$('pts').textContent=num(p);$('say').textContent=rec||why;
+  $('msg').textContent=(rec?why+'. ':'')+(txt||(d==null?'The ring closed without a tap.':'Your last tap was '+ms(d)+'.'))+(streak?' Closest tap: '+Math.round(near)+' ms off. Average: '+Math.round(avg)+' ms.':'');
+  $('go').textContent='Play again';hud();chart();
+}
+function record(p){      // main game: how far you got, and your best score
+  const m=best.main||{level:0,score:0,won:false,open:1},high=p>m.score;best.main={level:Math.max(m.level,level),score:Math.max(m.score,p),won:m.won,open:m.open||1};return high;
+}
+const close2=()=>{const h=offs.slice(0,streak);return h.length?' Closest tap: '+Math.round(Math.min(...h.map(Math.abs)))+' ms off.':''};
+function fell(why,d,txt){
+  const p=points(offs.slice(0,streak)),high=record(p),at=boss?'the level '+level+' mothership':'level '+level+', portal '+Math.min(PER[level-1],done+1);begin=level;save();$('banner').hidden=true;
+  show(false,true);$('num').textContent=streak;$('pts').textContent=num(p);$('say').textContent=why;
+  $('msg').textContent='You reached '+at+'. '+(txt||(d==null?'The ring closed without a tap.':'Your last tap was '+ms(d)+'.'))+close2()+(high&&streak?' High score!':'');
+  $('go').textContent='Retry level '+level;hud();chart();
+}
+function won(){
+  mode='over';overAt=performance.now();const p=points(offs),high=record(p),first=!best.main.won;best.main.won=true;begin=1;save();$('banner').hidden=true;failed=false;
+  show(false,true);$('num').textContent=streak;$('pts').textContent=num(p);$('say').textContent='You beat Portal shift!';
+  $('msg').textContent='All three motherships are down.'+(first?' You unlocked Warp mode!':'')+close2()+(high?' High score!':'');$('go').textContent='Play again';hud();chart();
+}
+function chart(){
+  const s=$('chart');if(!offs.length)return;
+  const w=s.clientWidth,h=s.clientHeight||130,l=offs.slice(-24),L=46,m=NEAR*1.15,y=d=>h/2+Math.max(-1,Math.min(1,d/m))*(h/2-10),X=i=>L+12+(w-L-24)*(l.length<2?.5:i/(l.length-1));
+  s.setAttribute('viewBox','0 0 '+w+' '+h);s.setAttribute('role','img');s.setAttribute('aria-label','How early or late each tap was');
+  s.innerHTML=`<g fill="var(--ink)" font-size="13" font-family="Figtree,system-ui,sans-serif"><text x="0" y="18">Early</text><text x="0" y="${h/2+5}">On it</text><text x="0" y="${h-9}">Late</text></g><path d="M${L} ${h/2}H${w}" stroke="var(--ink)" stroke-width="2"/>`+
+    l.map((d,i)=>{const c=failed&&i===l.length-1?'var(--bad)':'var(--good)';return`<path d="M${X(i)} ${h/2}V${y(d)}" stroke="${c}" stroke-width="3"/><circle cx="${X(i)}" cy="${y(d)}" r="5" fill="${c}"/>`}).join('');
+}
+function demo(t){
+  const[z,f]=$('demo').children,q=Math.min(1,t%3600/3000),a=q*9,X=Math.cos(a)*26,Y=Math.sin(a)*26;
+  z.style.translate=`${X/.46}% ${Y/.46}%`;f.style.left=50+X+'%';f.style.top=50+Y+'%';f.style.opacity=q<1?1:0;
+  z.classList.toggle('lit',q>=.98);z.querySelector('.move').setAttribute('r',(230+(R2-230)*q).toFixed(1));
+}
+let was=0;
+function loop(){
+  const t=performance.now(),dt=Math.min(.05,(t-was)/1000);was=t;
+  if(syncing)metronome();else if(mode==='home'&&!calm)demo(t);
+  if(mode==='play'){
+    if(!$('banner').hidden&&t>$('banner').till)$('banner').hidden=true;
+    if(boss)fight(t);
+    else if(game==='main'&&opened>=PER[level-1]&&!btns.length&&!hold)summon(dueNext);
+    while(!boss&&mode==='play'&&t>=dueNext&&btns.length<3&&(game!=='main'||opened<PER[level-1]))open(t);
+    for(const b of btns){close(b.e,(t-b.born)/(b.due-b.born));b.e.classList.toggle('lit',t>=b.due-8)}
+    if(hold?.end.lap)carry(dt,t);else if(hold?.b.raid)dodge(dt,t);
+    if(hold){
+      const{b,end}=hold,q=(t-b.due)/(end.due-b.due);
+      if(end.big){const u=200/end.z,z=Math.max(0,Math.min(1.03,q));end.e.querySelector('.move').setAttribute('r',Math.max(0,hold.edge*u+(R2-hold.edge*u)*z).toFixed(1))}else grow(end.e,q);
+      end.e.classList.toggle('lit',t>=end.due-8);
+      if(hold.loose&&t>end.due+LETGO)over('Missed one',null,'You weren’t holding the red portal when its ring closed.');
+      else if(t>end.due+LETGO+60){failed=true;offs.push(t-end.due);over('Held too long',t-end.due,'You didn’t let go in time.')}
+    }else if(mode==='play'&&btns[0]&&t>btns[0].due+NEAR+60)over('Missed one',null);
+  }
+  requestAnimationFrame(loop);
+}
+const ready=()=>mode==='home'||mode==='over'&&performance.now()-overAt>350,at=e=>Math.min(e.timeStamp||1/0,performance.now());
+$('go').addEventListener('click',()=>{if(ready())play()});
+$('modes').addEventListener('click',e=>{
+  const k=e.target.closest('button')?.dataset.m;if(!k||!ready()||k==='warp'&&!best.main?.won)return;
+  game=best.game=k;delete best.zen;begin=1;save();mode='home';streak=0;offs=[];show(false,false);hud();$('m-'+k).focus({preventScroll:true});
+});
+$('lv').addEventListener('click',e=>{const l=+e.target.dataset?.l;if(!l||l>unlocked())return;begin=l;hud();$('l'+l).focus({preventScroll:true});$('go').textContent='Play level '+l});
+function calibrate(on){
+  syncing=on;$('sync').hidden=!on;if(!on){save();if(ac)gain.gain.setTargetAtTime(best.mute?0:VOL,ac.currentTime,.05);return $('tune').focus({preventScroll:true})}
+  $('sgate').innerHTML=gate(warps[1]);nudge(0);if(!ac)return;gain.gain.setTargetAtTime(VOL,ac.currentTime,.05);
+  if(!began){grid=performance.now()+250;wake()}else ac.resume().catch(()=>{});
+}
+function nudge(d){const v=best.sync=Math.max(-300,Math.min(400,(best.sync||0)+d));$('sval').textContent=v?Math.abs(v)+' ms '+(v<0?'later':'earlier'):'No change'}
+function metronome(){      // one ring a beat, drawn from the song itself
+  if(!began||ac.state!=='running')return close($('sgate'),.3);
+  const q=((pos(ac.currentTime-lag())%1)+1)%1;close($('sgate'),q<.14?1+q:q);$('sgate').classList.toggle('lit',q<.16);
+}
+$('tune').addEventListener('click',()=>{if(ready())calibrate(true)});$('sdone').addEventListener('click',()=>calibrate(false));
+$('early').addEventListener('click',()=>nudge(-15));$('late').addEventListener('click',()=>nudge(15));
+$('mus').addEventListener('click',()=>{best.mute=!best.mute;save();mus();if(ac){ac.resume?.().catch(()=>{});gain.gain.setTargetAtTime(best.mute?0:VOL,ac.currentTime,.05)}});
+document.addEventListener('visibilitychange',()=>{if(ac)(document.hidden?ac.suspend():ac.resume()).catch(()=>{})});
+addEventListener('pointerdown',e=>{if(e.isPrimary)tap(at(e),e.target,e.pointerId,e.clientX,e.clientY-TOP)});
+addEventListener('pointermove',e=>{if(hold&&e.pointerId===hold.id)follow(e.clientX,e.clientY-TOP)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(hold&&e.pointerId===hold.id)letGo(at(e),e.clientX,e.clientY-TOP)});
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(syncing||e.key!==' '||e.repeat||e.target.tagName==='BUTTON')return;e.preventDefault();const b=btns[0],v=boss;if(v&&mode==='play')return tap(performance.now(),null);if(ready())play();else if(hold?.loose)tap(performance.now(),null,'key',hold.end.x,hold.end.y);else if(b)tap(performance.now(),b.e,'key',b.x,b.y)});
+addEventListener('keyup',e=>{if(e.key===' '&&hold?.id==='key')letGo(performance.now(),hold.end.x,hold.end.y)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'){mode='over';hold=null;boss=null;offs=[];$('banner').hidden=true;show(false,true);$('num').textContent=streak;$('pts').hidden=true;$('say').textContent='Stopped';$('msg').textContent='You left the game, so that run doesn’t count.';$('go').textContent='Play again'}});
+addEventListener('resize',()=>{if(mode==='play')size();else if(mode==='over')chart()});
+
+warps=WARPS.map(warp);goldWarp=warp(['#e0a010','#fff3a8'],9);rideWarp=warp(['#7d18f0','#ffd02e'],4);raidWarp=warp(['#ff1226','#ff8d86'],6);
+document.documentElement.style.setProperty('--space',sky());
+$('demo').innerHTML=`<span class="ride">${exit(rideWarp)}</span><em></em>`;
+mus();try{setup()}catch{}
+hud();loop();
+}
+</script></body></html>

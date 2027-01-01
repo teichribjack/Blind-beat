@@ -1,0 +1,31 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "com.portalshiftgame.app"
+    compileSdk 36
+    defaultConfig {
+        applicationId "com.portalshiftgame.app"   // permanent once uploaded to Google Play
+        minSdk 26
+        targetSdk 36
+        versionCode Integer.parseInt(System.getenv("BUILD_NUMBER") ?: "1")
+        versionName "1.0." + versionCode
+    }
+    signingConfigs {
+        upload {
+            def key = System.getenv("UPLOAD_KEY_FILE")
+            if (key) {
+                storeFile file(key)
+                storePassword System.getenv("KEY_PASSWORD")
+                keyAlias "upload"
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release { if (System.getenv("UPLOAD_KEY_FILE")) signingConfig signingConfigs.upload }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

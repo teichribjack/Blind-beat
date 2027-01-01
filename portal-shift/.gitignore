@@ -1,0 +1,5 @@
+.gradle/
+build/
+*.jks
+upload-key.txt
+local.properties

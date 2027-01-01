@@ -1,0 +1,34 @@
+name: Portal shift - build and publish the APK
+on:
+  push: { branches: [main], paths: ["portal-shift/**", ".github/workflows/portal-shift.yml"] }
+  workflow_dispatch: {}
+permissions: { contents: write }      # needed to put the APK on the Releases page
+concurrency: portal-shift
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env: { BUILD_NUMBER: "${{ github.run_number }}", GH_TOKEN: "${{ github.token }}" }
+    defaults: { run: { working-directory: portal-shift } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.13" }
+      - name: Add the fonts (open licence, from Google Fonts)
+        run: |
+          cd app/src/main/assets/fonts; B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSL --retry 3 -o unbounded.ttf "$B/unbounded/Unbounded%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o figtree.ttf "$B/figtree/Figtree%5Bwght%5D.ttf"
+          curl -fsSL --retry 3 -o unbounded-OFL.txt "$B/unbounded/OFL.txt"
+          curl -fsSL --retry 3 -o figtree-OFL.txt "$B/figtree/OFL.txt"
+          ls -l
+      - run: gradle assembleDebug --no-daemon
+      - name: Check the APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk portal-shift.apk; ls -l portal-shift.apk; unzip -l portal-shift.apk | grep assets/
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/aapt2 dump badging portal-shift.apk | grep -E "^package|label:|Sdk|permission" || true
+      - name: Put it on the Releases page
+        run: |
+          gh release view portal-shift >/dev/null 2>&1 || gh release create portal-shift --title "Portal Shift for Android" --notes "Test build. Download portal-shift.apk on an Android phone and tap it to install." --target "$GITHUB_SHA"
+          gh release upload portal-shift portal-shift.apk --clobber
