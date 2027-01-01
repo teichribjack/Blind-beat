@@ -17,7 +17,7 @@ jobs:
         with: { gradle-version: "8.13" }
       - name: Add the fonts (open licence, from Google Fonts)
         run: |
-          cd app/src/main/assets/fonts; B=https://raw.githubusercontent.com/google/fonts/main/ofl
+          mkdir -p app/src/main/assets/fonts; cd app/src/main/assets/fonts; B=https://raw.githubusercontent.com/google/fonts/main/ofl
           curl -fsSL --retry 3 -o unbounded.ttf "$B/unbounded/Unbounded%5Bwght%5D.ttf"
           curl -fsSL --retry 3 -o figtree.ttf "$B/figtree/Figtree%5Bwght%5D.ttf"
           curl -fsSL --retry 3 -o unbounded-OFL.txt "$B/unbounded/OFL.txt"
